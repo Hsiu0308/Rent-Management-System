@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.gitignore
+.vscode
+coverage
+playwright-report
+test-results
+.nyc_output
+*.log
+*.tmp
+*.swp
+.DS_Store
+.env.local
+.env.*.local

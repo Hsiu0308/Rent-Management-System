@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoomStatus {
+  VACANT
+  OCCUPIED
+}
+
+enum ContractStatus {
+  ACTIVE
+  ENDED
+}
+
+enum BillStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+enum DepositStatus {
+  RECEIVED
+  REFUNDED
+  OFFSET
+}
+
+enum WorkItemType {
+  MISSING_METER
+}
+
+model Room {
+  id         String      @id @default(cuid())
+  roomNumber String      @unique
+  listPrice  Int
+  status     RoomStatus  @default(VACANT)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  contracts  Contract[]
+}
+
+model Tenant {
+  id               String     @id @default(cuid())
+  name             String
+  contactPhone     String?
+  emergencyContact String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  contracts        Contract[]
+}
+
+model Contract {
+  id                  String                 @id @default(cuid())
+  roomId               String
+  tenantId             String
+  startDate            DateTime
+  endDate              DateTime?
+  status               ContractStatus        @default(ACTIVE)
+  baseRent             Int
+  electricityRate      Int
+  miscFee              Int?
+  initialMeterReading  Int
+  depositAmount        Int                   @default(0)
+  depositStatus        DepositStatus         @default(RECEIVED)
+  notes                String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  room                 Room                  @relation(fields: [roomId], references: [id])
+  tenant               Tenant                @relation(fields: [tenantId], references: [id])
+  bills                Bill[]
+  chargeOverrides      ContractChargeOverride[]
+  meterReadings        MeterReading[]
+  workItems            WorkItem[]
+
+  @@index([status])
+  @@index([roomId, status])
+}
+
+model ContractChargeOverride {
+  id                 String   @id @default(cuid())
+  contractId          String
+  startMonth          String
+  endMonth            String
+  overriddenBaseRent  Int
+  reason              String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  contract            Contract @relation(fields: [contractId], references: [id])
+
+  @@index([contractId, startMonth, endMonth])
+}
+
+model MeterReading {
+  id           String   @id @default(cuid())
+  contractId    String
+  readingMonth  String
+  reading       Int
+  note          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  contract      Contract @relation(fields: [contractId], references: [id])
+
+  @@unique([contractId, readingMonth])
+  @@index([readingMonth])
+}
+
+model Bill {
+  id              String    @id @default(cuid())
+  contractId       String
+  billingMonth     String
+  usageMonth       String
+  previousMeter    Int
+  currentMeter     Int
+  baseRent         Int
+  electricityRate  Int
+  electricityFee   Int
+  miscFee          Int      @default(0)
+  amountDue        Int
+  paidAmount       Int      @default(0)
+  status           BillStatus @default(UNPAID)
+  note             String?
+  generatedBy      String?
+  generatedAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  contract         Contract @relation(fields: [contractId], references: [id])
+
+  @@unique([contractId, billingMonth])
+  @@index([billingMonth, status])
+}
+
+model WorkItem {
+  id           String      @id @default(cuid())
+  contractId    String
+  type          WorkItemType
+  billingMonth  String
+  usageMonth    String
+  reason        String
+  resolvedAt    DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  contract      Contract    @relation(fields: [contractId], references: [id])
+
+  @@unique([contractId, type, billingMonth])
+  @@index([resolvedAt])
+  @@index([billingMonth])
+}
+
+model AuditLog {
+  id              String   @id @default(cuid())
+  entityType      String
+  entityId        String
+  action          String
+  oldValues       Json?
+  newValues       Json?
+  changeReason    String?
+  operatedBy      String
+  relatedEntityId String?
+  createdAt       DateTime @default(now())
+
+  @@index([entityType, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([relatedEntityId])
+}
